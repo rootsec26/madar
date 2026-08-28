@@ -6,6 +6,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "مَدار | منصة إدارة المهام والإنتاجية",
   description: "منظومة مَدار الذكية لإدارة المهام وتتبع الإنتاجية اليومية",
+  icons: {
+    icon: '/icon.png',
+    apple: '/icon.png',
+  },
 };
 
 const themeInitScript = `
