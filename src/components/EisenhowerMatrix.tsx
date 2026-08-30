@@ -371,7 +371,7 @@ export const EisenhowerMatrix = ({
   return (
     <div className="space-y-5">
       {/* Dashboard Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
             <Target className="w-5 h-5 text-teal-500" />
@@ -392,7 +392,7 @@ export const EisenhowerMatrix = ({
       </div>
 
       {/* Axis Labels */}
-      <div className="flex items-center justify-center gap-6">
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-6">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 dark:bg-red-500/10 rounded-full border border-red-200 dark:border-red-500/20">
           <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
           <span className="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -414,7 +414,7 @@ export const EisenhowerMatrix = ({
       </div>
 
       {/* Matrix Grid */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         {quadrants.map((q) => {
           const tasks = taskClassification[q.id];
           const isOver = dropTarget === q.id;
@@ -446,7 +446,7 @@ export const EisenhowerMatrix = ({
               </div>
 
               {/* Tasks */}
-              <div className="p-3 space-y-2 min-h-[180px] max-h-[350px] overflow-y-auto">
+              <div className="p-3 space-y-2 min-h-[140px] sm:min-h-[180px] max-h-[350px] overflow-y-auto">
                 {tasks.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full min-h-[140px]">
                     <div className="p-3 rounded-full bg-gray-100 dark:bg-slate-700/50 mb-2">

@@ -148,12 +148,12 @@ export const StatsView = ({ stats, todos }: StatsViewProps) => {
   return (
     <div className="space-y-6">
       {/* Weekly Bar Chart */}
-      <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
-        <div className="flex items-center justify-between mb-6">
+      <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-2">
           <h3 className="text-base font-bold text-gray-800 dark:text-white">
             إنجاز المهام هذا الأسبوع
           </h3>
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
               <span className="text-gray-500 dark:text-gray-400">مكتملة</span>
@@ -256,23 +256,23 @@ export const StatsView = ({ stats, todos }: StatsViewProps) => {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {summaryCards.map((card) => (
           <div
             key={card.label}
-            className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-5 border border-gray-200 dark:border-slate-700/50 transition-colors"
+            className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <div
                 className={`p-2.5 bg-gradient-to-br ${card.color} rounded-xl text-white shadow-lg`}
               >
                 {card.icon}
               </div>
               <div>
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight">
                   {card.label}
                 </p>
-                <p className="text-lg font-bold text-gray-800 dark:text-white">
+                <p className="text-base sm:text-lg font-bold text-gray-800 dark:text-white">
                   {card.value}
                 </p>
               </div>
@@ -282,9 +282,9 @@ export const StatsView = ({ stats, todos }: StatsViewProps) => {
       </div>
 
       {/* Bottom Row: Donut + Stat Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Donut Chart - Priority Distribution */}
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <h3 className="text-base font-bold text-gray-800 dark:text-white mb-5">
             توزيع المهام حسب الأولوية
           </h3>
@@ -378,12 +378,12 @@ export const StatsView = ({ stats, todos }: StatsViewProps) => {
         </div>
 
         {/* Detailed Stats */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <h3 className="text-base font-bold text-gray-800 dark:text-white mb-5">
             تفاصيل الأداء
           </h3>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             {[
               {
                 icon: <CheckCircle className="w-6 h-6" />,

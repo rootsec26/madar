@@ -140,7 +140,7 @@ export const AIScheduler = ({ todos, onUpdate }: AISchedulerProps) => {
       <button
         onClick={analyzeTasks}
         disabled={isAnalyzing}
-        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-l from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-sm font-medium shadow-md shadow-purple-500/20 transition-all disabled:opacity-70"
+        className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-l from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white text-sm font-medium shadow-md shadow-purple-500/20 transition-all disabled:opacity-70"
       >
         {isAnalyzing ? (
           <Loader2 className="w-4 h-4 animate-spin" />

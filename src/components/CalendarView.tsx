@@ -75,9 +75,9 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
   return (
     <div className="space-y-6">
       {/* Calendar Card */}
-      <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-2">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-bold text-gray-800 dark:text-white">
               {monthName}
@@ -106,7 +106,7 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
         </div>
 
         {/* Day headers */}
-        <div className="grid grid-cols-7 gap-1 mb-2">
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1 mb-2">
           {weekDays.map((day) => (
             <div
               key={day}
@@ -118,7 +118,7 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
         </div>
 
         {/* Calendar grid */}
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
           {days.map((day, idx) => {
             if (day === null) return <div key={`empty-${idx}`} />;
 
@@ -135,7 +135,7 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
               <button
                 key={day}
                 onClick={() => setSelectedDate(dateStr)}
-                className={`relative p-2 min-h-[72px] rounded-xl border text-right transition-all duration-200 ${
+                className={`relative p-1.5 sm:p-2 min-h-[56px] sm:min-h-[72px] rounded-xl border text-right transition-all duration-200 ${
                   isSelected
                     ? "bg-teal-100 dark:bg-teal-500/15 border-teal-400 dark:border-teal-500/40 ring-1 ring-teal-300 dark:ring-teal-500/30"
                     : isToday
@@ -200,7 +200,7 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-gray-200 dark:border-slate-700/50">
+        <div className="flex flex-wrap gap-2 sm:gap-4 mt-4 pt-4 border-t border-gray-200 dark:border-slate-700/50">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded bg-red-400" />
             <span className="text-[11px] text-gray-500 dark:text-gray-400">
@@ -230,7 +230,7 @@ export const CalendarView = ({ todos }: CalendarViewProps) => {
 
       {/* Day Detail Panel */}
       {selectedDate && (
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+      <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-teal-500" />

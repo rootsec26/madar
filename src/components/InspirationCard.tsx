@@ -2,7 +2,7 @@
 
 export const InspirationCard = () => {
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-teal-900 via-teal-950 to-slate-900 rounded-2xl p-6 border border-teal-700/30 h-full min-h-[200px]">
+    <div className="relative overflow-hidden bg-gradient-to-br from-teal-900 via-teal-950 to-slate-900 rounded-2xl p-4 md:p-6 border border-teal-700/30 h-full w-full max-w-full box-border min-h-[200px]">
       {/* Mountain Silhouette */}
       <div className="absolute bottom-0 left-0 right-0 h-24 overflow-hidden">
         <svg

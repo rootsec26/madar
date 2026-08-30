@@ -11,7 +11,7 @@ import { TodoList } from "@/components/TodoList";
 import { FilterBar } from "@/components/FilterBar";
 import { ProgressBar } from "@/components/ProgressBar";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Sidebar, type ActiveView } from "@/components/Sidebar";
+import { Sidebar, MobileNavbar, type ActiveView } from "@/components/Sidebar";
 import { InspirationCard } from "@/components/InspirationCard";
 import { XPNotification } from "@/components/XPNotification";
 import { CalendarView } from "@/components/CalendarView";
@@ -113,7 +113,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex transition-colors duration-300">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex transition-colors duration-300 w-full max-w-full overflow-x-hidden">
       {/* Sidebar */}
       <Sidebar
         filters={filters}
@@ -127,19 +127,30 @@ export default function Home() {
         username={settings.username}
       />
 
+      {/* Mobile Navbar */}
+      <MobileNavbar
+        activeView={activeView}
+        onViewChange={setActiveView}
+        userName={settings.displayName}
+        stats={stats}
+        highPriorityCount={highPriorityCount}
+        username={settings.username}
+        dailyTarget={settings.dailyTarget}
+      />
+
       {/* Main Content */}
-      <main className="flex-1 mr-72 p-6 transition-colors duration-300">
+      <main className="flex-1 md:mr-72 p-4 md:p-8 transition-colors duration-300 mt-14 md:mt-0 w-full max-w-full box-border overflow-x-hidden">
         {/* Top Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800 dark:text-white transition-colors">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-white transition-colors">
               {viewTitle[activeView]}
             </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 transition-colors">
+            <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 mt-0.5 transition-colors">
               نظّم يومك بذكاء
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <DailyDigest
               todos={allTodos}
               stats={stats}

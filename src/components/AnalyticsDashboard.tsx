@@ -143,9 +143,9 @@ export const AnalyticsDashboard = ({
         {kpiCards.map((card) => (
           <div
             key={card.label}
-            className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-5 border border-gray-200 dark:border-slate-700/50 transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5"
+            className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 sm:p-5 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5"
           >
-            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
               <div
                 className={`p-3 bg-gradient-to-br ${card.color} rounded-xl text-white shadow-lg`}
               >
@@ -156,7 +156,7 @@ export const AnalyticsDashboard = ({
                   {card.label}
                 </p>
                 <div className="flex items-baseline gap-2">
-                  <p className={`text-2xl font-bold ${card.textColor}`}>
+                  <p className={`text-xl sm:text-2xl font-bold ${card.textColor}`}>
                     {card.value}
                   </p>
                   {card.subtitle && (
@@ -174,7 +174,7 @@ export const AnalyticsDashboard = ({
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Priority Distribution Donut Chart */}
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <h3 className="text-base font-bold text-gray-800 dark:text-white mb-5">
             توزيع الأولويات
           </h3>
@@ -242,7 +242,7 @@ export const AnalyticsDashboard = ({
             </div>
           </div>
 
-          <div className="flex justify-center gap-5 mt-5">
+          <div className="flex flex-wrap justify-center gap-3 sm:gap-5 mt-5">
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-red-500 shadow-sm" />
               <span className="text-xs text-gray-600 dark:text-gray-300">
@@ -265,7 +265,7 @@ export const AnalyticsDashboard = ({
         </div>
 
         {/* Weekly Completion Trend */}
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <div className="flex items-center justify-between mb-5">
             <h3 className="text-base font-bold text-gray-800 dark:text-white">
               معدل الإنجاز الأسبوعي
@@ -351,7 +351,7 @@ export const AnalyticsDashboard = ({
 
       {/* Team Performance */}
       {analytics.teamPerformance.length > 0 && (
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <div className="flex items-center gap-2 mb-5">
             <Users className="w-5 h-5 text-teal-500 dark:text-teal-400" />
             <h3 className="text-base font-bold text-gray-800 dark:text-white">
@@ -362,10 +362,10 @@ export const AnalyticsDashboard = ({
           <div className="space-y-4">
             {analytics.teamPerformance.map((member) => (
               <div key={member.name}>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 gap-1">
                   <div className="flex items-center gap-2.5">
                     <div
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md shrink-0"
                       style={{ backgroundColor: member.color }}
                     >
                       {member.name[0]}
@@ -374,7 +374,7 @@ export const AnalyticsDashboard = ({
                       {member.name}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 text-xs">
+                  <div className="flex items-center gap-3 text-xs flex-wrap">
                     <span className="text-gray-500 dark:text-gray-400">
                       {member.assigned} مسندة
                     </span>
@@ -402,7 +402,7 @@ export const AnalyticsDashboard = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-5 mt-4 pt-4 border-t border-gray-100 dark:border-slate-700/50">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5 mt-4 pt-4 border-t border-gray-100 dark:border-slate-700/50">
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-2 rounded-full bg-gray-300 dark:bg-slate-600" />
               <span className="text-[11px] text-gray-500 dark:text-gray-400">
@@ -421,7 +421,7 @@ export const AnalyticsDashboard = ({
 
       {/* No team data placeholder */}
       {analytics.teamPerformance.length === 0 && (
-        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors">
+        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 w-full max-w-full box-border overflow-hidden transition-colors">
           <div className="flex items-center gap-2 mb-3">
             <Users className="w-5 h-5 text-teal-500 dark:text-teal-400" />
             <h3 className="text-base font-bold text-gray-800 dark:text-white">

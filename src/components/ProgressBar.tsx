@@ -16,8 +16,8 @@ export const ProgressBar = ({
   const offset = circumference - (progress / 100) * circumference;
 
   return (
-    <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 h-full transition-colors">
-      <div className="flex items-center gap-6">
+    <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 h-full w-full max-w-full box-border overflow-hidden transition-colors">
+      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
         {/* Circular Progress */}
         <div className="relative shrink-0">
           <svg width="130" height="130" className="-rotate-90">
@@ -74,10 +74,10 @@ export const ProgressBar = ({
               />
             </div>
           </div>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-3 sm:gap-4">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 bg-teal-400 rounded-full" />
-              <span className="text-sm text-gray-600 dark:text-gray-300 transition-colors">
+              <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 transition-colors">
                 مكتملة:{" "}
                 <span className="font-bold text-gray-800 dark:text-white transition-colors">
                   {completed}
@@ -86,7 +86,7 @@ export const ProgressBar = ({
             </div>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 bg-gray-400 dark:bg-slate-500 rounded-full" />
-              <span className="text-sm text-gray-600 dark:text-gray-300 transition-colors">
+              <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 transition-colors">
                 إجمالي المهام:{" "}
                 <span className="font-bold text-gray-800 dark:text-white transition-colors">
                   {total}

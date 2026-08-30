@@ -21,7 +21,7 @@ export const FilterBar = ({
   ];
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-semibold text-gray-800 dark:text-white transition-colors">
           المهام الحالية
@@ -30,7 +30,7 @@ export const FilterBar = ({
           {taskCount} المهام
         </span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <div className="relative">
           <select
             value={filters.sortBy}

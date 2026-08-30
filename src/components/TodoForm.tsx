@@ -212,7 +212,7 @@ export const TodoForm = ({ onAdd }: TodoFormProps) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-6 border border-gray-200 dark:border-slate-700/50 transition-colors shadow-sm">
+    <div className="bg-white dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-4 md:p-6 border border-gray-200 dark:border-slate-700/50 transition-colors shadow-sm">
       <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-5 flex items-center gap-2 transition-colors">
         <div className="p-1.5 bg-gradient-to-br from-teal-500 to-emerald-600 rounded-lg">
           <Plus className="w-4 h-4 text-white" />
@@ -313,7 +313,7 @@ export const TodoForm = ({ onAdd }: TodoFormProps) => {
             <Flag className="w-4 h-4 text-teal-500" />
             الأولوية
           </label>
-          <div className="flex rounded-xl overflow-hidden border border-gray-200 dark:border-slate-600/50 transition-colors">
+          <div className="flex flex-col sm:flex-row rounded-xl overflow-hidden border border-gray-200 dark:border-slate-600/50 transition-colors">
             {(["high", "medium", "low"] as Priority[]).map((p) => (
               <button
                 key={p}
