@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -38,19 +37,7 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Verify the caller is authenticated ──────────────────────────
-  const cookieStore = await cookies();
-  const authClient = createClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) =>
-          cookieStore.set(name, value, options)
-        );
-      },
-    },
-  });
+  const authClient = createClient(supabaseUrl, supabaseAnonKey);
 
   const {
     data: { user },
@@ -117,7 +104,7 @@ export async function POST(req: NextRequest) {
     // Always bind to the authenticated user's identity — never trust
     // the client-supplied username for ownership. The optional username
     // parameter is only used for team_member lookup, not as the authority.
-    const bindIdentity = username || effectiveUser.id;
+    const bindIdentity = username || effectiveUser!.id;
 
     // Atomic, one-time claim of the key. The conditional WHERE clause
     // (code = ... AND is_used = false) makes the redemption idempotent and
