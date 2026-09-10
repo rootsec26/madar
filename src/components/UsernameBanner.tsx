@@ -22,6 +22,11 @@ export const UsernameBanner = ({
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
   const { createOrUpdateProfile, findMemberByUsername } = useTeamMembers();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   useEffect(() => {
     if (showToast) {
@@ -29,6 +34,8 @@ export const UsernameBanner = ({
       return () => clearTimeout(timer);
     }
   }, [showToast]);
+
+  if (!isMounted) return null;
 
   if (settings.username) return null;
 

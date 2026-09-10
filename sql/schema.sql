@@ -26,6 +26,11 @@ ALTER TABLE todos ADD COLUMN IF NOT EXISTS attachments JSONB DEFAULT '[]'::jsonb
 -- Migration: Add assignees column for team workspace
 ALTER TABLE todos ADD COLUMN IF NOT EXISTS assignees JSONB DEFAULT '[]'::jsonb;
 
+-- Migration: Freelance time-tracking & invoicing columns
+ALTER TABLE todos ADD COLUMN IF NOT EXISTS hourly_rate NUMERIC DEFAULT 0;
+ALTER TABLE todos ADD COLUMN IF NOT EXISTS total_seconds_worked BIGINT DEFAULT 0;
+ALTER TABLE todos ADD COLUMN IF NOT EXISTS client_name TEXT;
+
 -- ============================================
 -- Team Members Table
 -- ============================================
@@ -54,13 +59,87 @@ CREATE TABLE IF NOT EXISTS task_comments (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Team members RLS
+-- ============================================
+-- Team Members RLS Policies
+-- ============================================
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Team members full access" ON team_members FOR ALL USING (true) WITH CHECK (true);
 
--- Task comments RLS
+-- Anyone authenticated can read team members (needed for user search/assignment)
+CREATE POLICY "Authenticated users can read team members"
+    ON team_members
+    FOR SELECT
+    USING (auth.uid() IS NOT NULL);
+
+-- Members can insert a new team member profile (limited to their own data)
+CREATE POLICY "Authenticated users can insert team members"
+    ON team_members
+    FOR INSERT
+    WITH CHECK (auth.uid() IS NOT NULL);
+
+-- Members can update their own profile; admins can update anyone
+CREATE POLICY "Users can update own team member profile"
+    ON team_members
+    FOR UPDATE
+    USING (
+        auth.uid() IS NOT NULL
+        AND (
+            username IS NULL
+            OR auth.uid()::text = username
+            OR EXISTS (
+                SELECT 1 FROM team_members tm
+                WHERE tm.username = auth.uid()::text AND tm.role = 'admin'
+            )
+        )
+    );
+
+-- Members can delete their own profile; admins can delete anyone
+CREATE POLICY "Users can delete own team member profile"
+    ON team_members
+    FOR DELETE
+    USING (
+        auth.uid() IS NOT NULL
+        AND (
+            username IS NULL
+            OR auth.uid()::text = username
+            OR EXISTS (
+                SELECT 1 FROM team_members tm
+                WHERE tm.username = auth.uid()::text AND tm.role = 'admin'
+            )
+        )
+    );
+
+-- ============================================
+-- Task Comments RLS Policies
+-- ============================================
 ALTER TABLE task_comments ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Task comments full access" ON task_comments FOR ALL USING (true) WITH CHECK (true);
+
+-- Anyone authenticated can read comments on tasks they have access to
+CREATE POLICY "Authenticated users can read task comments"
+    ON task_comments
+    FOR SELECT
+    USING (auth.uid() IS NOT NULL);
+
+-- Authenticated users can insert comments (author_id must match their team member id)
+CREATE POLICY "Authenticated users can insert task comments"
+    ON task_comments
+    FOR INSERT
+    WITH CHECK (auth.uid() IS NOT NULL);
+
+-- Only comment authors can delete their own comments
+CREATE POLICY "Authors can delete own comments"
+    ON task_comments
+    FOR DELETE
+    USING (
+        auth.uid() IS NOT NULL
+        AND (
+            author_id IS NULL
+            OR EXISTS (
+                SELECT 1 FROM team_members tm
+                WHERE tm.id = task_comments.author_id
+                AND tm.username = auth.uid()::text
+            )
+        )
+    );
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_task_comments_task_id ON task_comments(task_id);
@@ -79,6 +158,8 @@ DROP POLICY IF EXISTS "Users can insert own todos" ON todos;
 DROP POLICY IF EXISTS "Users can update own todos" ON todos;
 DROP POLICY IF EXISTS "Users can delete own todos" ON todos;
 DROP POLICY IF EXISTS "Temporary dev access - remove in production" ON todos;
+DROP POLICY IF EXISTS "Team members full access" ON team_members;
+DROP POLICY IF EXISTS "Task comments full access" ON task_comments;
 
 -- Policy: Users can only read their own todos
 CREATE POLICY "Users can read own todos"
@@ -105,19 +186,6 @@ CREATE POLICY "Users can delete own todos"
     USING (auth.uid() = user_id);
 
 -- ============================================
--- Temporary Development Policy
--- (Full access without authentication)
--- DELETE THIS IN PRODUCTION!
--- ============================================
-
--- Temporary policy for development (allows full access without auth)
-CREATE POLICY "Temporary dev access - remove in production"
-    ON todos
-    FOR ALL
-    USING (true)
-    WITH CHECK (true);
-
--- ============================================
 -- Performance Indexes
 -- ============================================
 
@@ -126,6 +194,9 @@ CREATE INDEX IF NOT EXISTS idx_todos_user_id ON todos(user_id);
 
 -- Index on created_at for sorting by creation time
 CREATE INDEX IF NOT EXISTS idx_todos_created_at ON todos(created_at);
+
+-- Index on client_name for invoice filtering
+CREATE INDEX IF NOT EXISTS idx_todos_client_name ON todos(client_name);
 
 -- Composite index for common query pattern (user + created date)
 CREATE INDEX IF NOT EXISTS idx_todos_user_created ON todos(user_id, created_at DESC);

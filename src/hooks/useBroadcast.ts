@@ -15,11 +15,13 @@ export const useBroadcast = () => {
   const [isDismissed, setIsDismissed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasTable, setHasTable] = useState(true);
+  const [realtimeReady, setRealtimeReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     const fetchActiveAnnouncement = async () => {
+      let tableOk = true;
       try {
         const { data, error } = await supabase
           .from("system_announcements")
@@ -31,6 +33,7 @@ export const useBroadcast = () => {
 
         if (error) {
           if (error.code === "42P01" || error.message?.includes("does not exist") || error.message?.includes("relation")) {
+            tableOk = false;
             if (!cancelled) setHasTable(false);
             return;
           }
@@ -50,7 +53,12 @@ export const useBroadcast = () => {
       } catch (err) {
         console.error("Error loading announcement:", err);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          // Only open the Realtime channel once we know the table exists,
+          // otherwise subscribe() errors out against a missing relation.
+          if (tableOk) setRealtimeReady(true);
+        }
       }
     };
 
@@ -62,56 +70,49 @@ export const useBroadcast = () => {
   }, []);
 
   useEffect(() => {
-    if (!hasTable) {
-      setIsLoading(false);
-      return;
-    }
+    if (!realtimeReady) return;
 
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    try {
-      channel = supabase
-        .channel("system_announcements_channel")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "system_announcements" },
-          (payload) => {
-            if (payload.eventType === "INSERT") {
-              const newAnnouncement = payload.new as SystemAnnouncement;
-              if (newAnnouncement.is_active) {
-                const dismissedId = localStorage.getItem("dismissed_announcement");
-                if (dismissedId !== newAnnouncement.id) {
-                  setActiveAnnouncement(newAnnouncement);
-                  setIsDismissed(false);
-                }
+    const channel = supabase
+      .channel(`system_announcements_${Date.now()}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_announcements" },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            const newAnnouncement = payload.new as SystemAnnouncement;
+            if (newAnnouncement.is_active) {
+              const dismissedId = localStorage.getItem("dismissed_announcement");
+              if (dismissedId !== newAnnouncement.id) {
+                setActiveAnnouncement(newAnnouncement);
+                setIsDismissed(false);
               }
-            } else if (payload.eventType === "UPDATE") {
-              const updated = payload.new as SystemAnnouncement;
-              if (updated.is_active) {
-                const dismissedId = localStorage.getItem("dismissed_announcement");
-                if (dismissedId !== updated.id) {
-                  setActiveAnnouncement(updated);
-                  setIsDismissed(false);
-                }
-              } else {
-                setActiveAnnouncement(null);
+            }
+          } else if (payload.eventType === "UPDATE") {
+            const updated = payload.new as SystemAnnouncement;
+            if (updated.is_active) {
+              const dismissedId = localStorage.getItem("dismissed_announcement");
+              if (dismissedId !== updated.id) {
+                setActiveAnnouncement(updated);
+                setIsDismissed(false);
               }
-            } else if (payload.eventType === "DELETE") {
+            } else {
               setActiveAnnouncement(null);
             }
+          } else if (payload.eventType === "DELETE") {
+            setActiveAnnouncement(null);
           }
-        )
-        .subscribe();
-    } catch (err) {
-      console.error("Error subscribing to announcements:", err);
-    }
+        }
+      )
+      .subscribe((status, err) => {
+        if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && err) {
+          console.error("Error subscribing to system_announcements:", status, err);
+        }
+      });
 
     return () => {
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
+      supabase.removeChannel(channel);
     };
-  }, [hasTable]);
+  }, [realtimeReady]);
 
   const dismissAnnouncement = useCallback(() => {
     if (activeAnnouncement) {

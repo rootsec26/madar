@@ -30,6 +30,9 @@ export interface Todo {
   created_at: string;
   focus_minutes?: number;
   pomodoro_sessions?: number;
+  hourly_rate?: number;
+  total_seconds_worked?: number;
+  client_name?: string | null;
 }
 
 export interface TodoFilters {

@@ -8,56 +8,34 @@ export const useTeamMembers = () => {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
+  const fetchTeamMembers = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from("team_members")
+        .select("*")
+        .order("name");
 
-    const fetchMembers = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("team_members")
-          .select("*")
-          .order("name");
-
-        if (error) throw error;
-        if (!cancelled) setMembers(data || []);
-      } catch (err) {
-        console.error("Error loading team members:", err);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    fetchMembers();
-
-    return () => {
-      cancelled = true;
-    };
+      if (error) throw error;
+      setMembers(data || []);
+    } catch (err) {
+      console.error("Error loading team members:", err);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    const channelName = `team_members_channel_${Math.random()}`;
+    fetchTeamMembers();
+  }, [fetchTeamMembers]);
 
+  useEffect(() => {
     const channel = supabase
-      .channel(channelName)
+      .channel(`team_members_${Date.now()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "team_members" },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            setMembers((prev) => [...prev, payload.new as TeamMember]);
-          } else if (payload.eventType === "UPDATE") {
-            setMembers((prev) =>
-              prev.map((m) =>
-                m.id === (payload.new as TeamMember).id
-                  ? (payload.new as TeamMember)
-                  : m
-              )
-            );
-          } else if (payload.eventType === "DELETE") {
-            setMembers((prev) =>
-              prev.filter((m) => m.id !== (payload.old as TeamMember).id)
-            );
-          }
+        () => {
+          fetchTeamMembers();
         }
       )
       .subscribe();
@@ -109,7 +87,7 @@ export const useTeamMembers = () => {
       .from("team_members")
       .select("*")
       .eq("username", username.trim())
-      .single();
+      .maybeSingle();
 
     if (error || !data) return null;
     return data as TeamMember;
@@ -117,11 +95,13 @@ export const useTeamMembers = () => {
 
   const createOrUpdateProfile = useCallback(
     async (name: string, username: string, color: string) => {
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from("team_members")
         .select("*")
         .eq("username", username.trim())
-        .single();
+        .maybeSingle();
+
+      if (existingError) throw existingError;
 
       if (existing) {
         const { data, error } = await supabase
@@ -225,7 +205,6 @@ export const useTeamMembers = () => {
 export const useTaskComments = (taskId: string | null) => {
   const [comments, setComments] = useState<TaskComment[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(() => {
     if (!taskId) {
@@ -263,10 +242,8 @@ export const useTaskComments = (taskId: string | null) => {
   useEffect(() => {
     if (!taskId) return;
 
-    const channelName = `task_comments_channel_${taskId}_${Math.random()}`;
-
     const channel = supabase
-      .channel(channelName)
+      .channel(`task_comments_${taskId}_${Date.now()}`)
       .on(
         "postgres_changes",
         {
@@ -277,7 +254,10 @@ export const useTaskComments = (taskId: string | null) => {
         },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setComments((prev) => [...prev, payload.new as TaskComment]);
+            const incoming = payload.new as TaskComment;
+            setComments((prev) =>
+              prev.some((c) => c.id === incoming.id) ? prev : [...prev, incoming]
+            );
           } else if (payload.eventType === "DELETE") {
             setComments((prev) =>
               prev.filter((c) => c.id !== (payload.old as TaskComment).id)
@@ -287,13 +267,8 @@ export const useTaskComments = (taskId: string | null) => {
       )
       .subscribe();
 
-    channelRef.current = channel;
-
     return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
+      supabase.removeChannel(channel);
     };
   }, [taskId]);
 

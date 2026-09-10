@@ -60,6 +60,7 @@ declare global {
 }
 
 export const VoiceToTask = ({ onDetected, className = "" }: VoiceToTaskProps) => {
+  const [isMounted, setIsMounted] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -77,6 +78,7 @@ export const VoiceToTask = ({ onDetected, className = "" }: VoiceToTaskProps) =>
   const audioLevelRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    setIsMounted(true);
     return () => {
       if (audioLevelRef.current) {
         clearInterval(audioLevelRef.current);
@@ -315,6 +317,10 @@ export const VoiceToTask = ({ onDetected, className = "" }: VoiceToTaskProps) =>
     setDetectedData(null);
     setTranscript("");
   };
+
+  if (!isMounted) {
+    return <div className="w-10 h-10 shrink-0" />;
+  }
 
   return (
     <div className={`relative flex items-center gap-2 ${className}`}>

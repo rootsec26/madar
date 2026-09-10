@@ -18,6 +18,9 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
+  DollarSign,
+  User,
+  Timer,
 } from "lucide-react";
 import { format, isPast, isToday, parseISO } from "date-fns";
 import { ar } from "date-fns/locale";
@@ -51,6 +54,37 @@ export const TaskDetailModal = ({
   const [showSubTasks, setShowSubTasks] = useState(true);
   const [newSubTaskTitle, setNewSubTaskTitle] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [detailClient, setDetailClient] = useState(todo.client_name || "");
+  const [detailRate, setDetailRate] = useState(String(todo.hourly_rate ?? ""));
+  const [isSavingBilling, setIsSavingBilling] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  const handleSaveBilling = async () => {
+    setIsSavingBilling(true);
+    setBillingError(null);
+    try {
+      const rate = detailRate.trim() === "" ? 0 : Number(detailRate);
+      if (Number.isNaN(rate) || rate < 0) {
+        setBillingError("أدخل سعراً صحيحاً بالساعة ($)");
+        return;
+      }
+      await onUpdate(todo.id, {
+        client_name: detailClient.trim() || null,
+        hourly_rate: rate,
+      });
+    } catch (err) {
+      console.error("Failed to save billing info:", err);
+      setBillingError("حدث خطأ أثناء حفظ بيانات الفوترة");
+    } finally {
+      setIsSavingBilling(false);
+    }
+  };
+
+  const totalSeconds = todo.total_seconds_worked || 0;
+  const totalHours =
+    Math.floor(totalSeconds / 3600) + (totalSeconds % 3600) / 3600;
+  const hourlyRate = todo.hourly_rate || 0;
+  const earnedAmount = hourlyRate > 0 ? totalHours * hourlyRate : 0;
 
   const subTasks: SubTask[] = todo.sub_tasks || [];
   const assigneeIds: string[] = todo.assignees || [];
@@ -209,6 +243,89 @@ export const TaskDetailModal = ({
                     {format(dueDate, "dd MMMM yyyy", { locale: ar })}
                   </span>
                 )}
+              </div>
+
+              {/* Billing Section */}
+              <div className="border-t border-gray-100 dark:border-slate-700 pt-3">
+                <div className="flex items-center gap-2 mb-3">
+                  <DollarSign className="w-4 h-4 text-teal-500" />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    الفوترة (Freelance)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
+                      <User className="w-3.5 h-3.5" />
+                      اسم العميل
+                    </label>
+                    <input
+                      type="text"
+                      value={detailClient}
+                      onChange={(e) => setDetailClient(e.target.value)}
+                      placeholder="Acme Corp"
+                      className="w-full px-3 py-2 text-sm rounded-xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600/50 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
+                      <DollarSign className="w-3.5 h-3.5" />
+                      السعر بالساعة ($)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={detailRate}
+                      onChange={(e) => setDetailRate(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full px-3 py-2 text-sm rounded-xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600/50 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 mt-3">
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-700/30">
+                    <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                      الوقت المُسجَّل
+                    </p>
+                    <p className="text-sm font-bold text-gray-800 dark:text-white mt-0.5 flex items-center gap-1">
+                      <Timer className="w-3.5 h-3.5 text-gray-400" />
+                      {totalHours.toFixed(2)} س
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-700/30">
+                    <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                      السعر
+                    </p>
+                    <p className="text-sm font-bold text-gray-800 dark:text-white mt-0.5">
+                      ${hourlyRate}/س
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-500/10">
+                    <p className="text-[10px] text-teal-500/70 dark:text-teal-400/70">
+                      الإجمالي
+                    </p>
+                    <p className="text-sm font-bold text-teal-600 dark:text-teal-400 mt-0.5">
+                      ${earnedAmount.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {billingError && (
+                  <p className="text-xs text-red-500 dark:text-red-400 mt-2">
+                    {billingError}
+                  </p>
+                )}
+
+                <button
+                  onClick={handleSaveBilling}
+                  disabled={isSavingBilling}
+                  className="mt-3 w-full py-2 rounded-xl bg-teal-500 hover:bg-teal-600 text-white text-sm font-medium transition-colors disabled:opacity-60"
+                >
+                  {isSavingBilling ? "جارٍ الحفظ..." : "حفظ بيانات الفوترة"}
+                </button>
               </div>
 
               {/* Assignee Section */}

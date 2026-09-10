@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  sanitizeContent,
+  sanitizeFileName,
+  safeParseLLMJson,
+} from "@/lib/promptSanitize";
 
 interface SubTask {
   id: string;
@@ -14,6 +19,11 @@ interface AnalysisResult {
 function generateId(): string {
   return crypto.randomUUID();
 }
+
+const DEFAULT_ANALYSIS_FALLBACK: AnalysisResult = {
+  summary: "تعذّر تحليل المحتوى تلقائياً",
+  subTasks: [],
+};
 
 function generateMockAnalysis(content: string, fileName?: string): AnalysisResult {
   const lower = content.toLowerCase();
@@ -69,8 +79,8 @@ function generateMockAnalysis(content: string, fileName?: string): AnalysisResul
     subTasks = [
       { id: generateId(), title: isArabic ? "مراجعة المحتوى بالكامل" : "Review the full content", is_completed: false },
       { id: generateId(), title: isArabic ? "استخراج المعلومات المهمة" : "Extract important information", is_completed: false },
-      { id: generateId(), title: isArabic ? " Organization والتخطيط下一步" : "Organize and plan next steps", is_completed: false },
-      { id: generateId(), title: isArabic ? "تنفيذaepernick بناءً على المستند" : "Implement actions based on document", is_completed: false },
+      { id: generateId(), title: isArabic ? "تنظيم وتخطيط الخطوات التالية" : "Organize and plan next steps", is_completed: false },
+      { id: generateId(), title: isArabic ? "تنفيذ الإجراءات بناءً على المستند" : "Implement actions based on document", is_completed: false },
     ];
   }
 
@@ -80,7 +90,6 @@ function generateMockAnalysis(content: string, fileName?: string): AnalysisResul
 async function generateAIAnalysis(
   content: string,
   fileName?: string,
-  fileType?: string
 ): Promise<AnalysisResult> {
   const apiKey = process.env.OPENAI_API_KEY;
 
@@ -89,7 +98,7 @@ async function generateAIAnalysis(
   }
 
   try {
-    const truncatedContent = content.slice(0, 4000);
+    const truncatedContent = sanitizeContent(content);
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -109,7 +118,7 @@ async function generateAIAnalysis(
 أرجع النتيجة كـ JSON فقط بدون أي نص إضافي بالشكل:
 {"summary": "الملخص هنا", "subTasks": [{"id": "...", "title": "المهمة", "is_completed": false}]}
 
- يجب أن يكون id لكل مهمة هو UUID عشوائي.`,
+يجب أن يكون id لكل مهمة هو UUID عشوائي.`,
           },
           {
             role: "user",
@@ -137,18 +146,26 @@ async function generateAIAnalysis(
       return generateMockAnalysis(content, fileName);
     }
 
-    const parsed = JSON.parse(jsonMatch[0]) as {
+    const parsed = safeParseLLMJson<{
       summary?: string;
       subTasks?: Array<{ id?: string; title: string; is_completed?: boolean }>;
-    };
+    }>(jsonMatch[0], {});
+
+    if (!parsed || typeof parsed !== "object") {
+      return generateMockAnalysis(content, fileName);
+    }
 
     return {
-      summary: parsed.summary || generateMockAnalysis(content, fileName).summary,
-      subTasks: (parsed.subTasks || []).map((item) => ({
-        id: item.id || generateId(),
-        title: item.title,
-        is_completed: item.is_completed ?? false,
-      })),
+      summary: typeof parsed.summary === "string" && parsed.summary.trim()
+        ? parsed.summary
+        : generateMockAnalysis(content, fileName).summary,
+      subTasks: Array.isArray(parsed.subTasks)
+        ? parsed.subTasks.map((item) => ({
+            id: typeof item.id === "string" && item.id.trim() ? item.id : generateId(),
+            title: typeof item.title === "string" ? item.title : "مهمة غير محددة",
+            is_completed: Boolean(item.is_completed),
+          }))
+        : generateMockAnalysis(content, fileName).subTasks,
     };
   } catch {
     return generateMockAnalysis(content, fileName);
@@ -157,9 +174,12 @@ async function generateAIAnalysis(
 
 export async function POST(request: NextRequest) {
   try {
-    const { content, fileName, fileType } = await request.json();
+    const body = await request.json();
+    const content = typeof body?.content === "string" ? body.content : "";
+    const rawFileName = typeof body?.fileName === "string" ? body.fileName : undefined;
+    const fileName = rawFileName ? sanitizeFileName(rawFileName) : undefined;
 
-    if (!content || typeof content !== "string") {
+    if (!content.trim()) {
       return NextResponse.json(
         { error: "محتوى التحليل مطلوب" },
         { status: 400 }
@@ -173,14 +193,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await generateAIAnalysis(content, fileName, fileType);
+    const result = await generateAIAnalysis(content, fileName);
 
     return NextResponse.json({
       summary: result.summary,
       sub_tasks: result.subTasks,
     });
-  } catch (error) {
-    console.error("Analyze API error:", error);
+  } catch {
     return NextResponse.json(
       { error: "حدث خطأ أثناء التحليل" },
       { status: 500 }

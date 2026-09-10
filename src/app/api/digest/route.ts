@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizePromptInput } from "@/lib/promptSanitize";
 
 interface DigestTask {
   title: string;
@@ -191,11 +192,11 @@ function buildPrompt(data: DigestData): string {
 
   const completed = tasks
     .filter((t) => t.is_completed)
-    .map((t) => `- ${t.title} (${t.priority})`)
+    .map((t) => `- ${sanitizePromptInput(t.title)} (${sanitizePromptInput(t.priority)})`)
     .join("\n");
   const pending = tasks
     .filter((t) => !t.is_completed)
-    .map((t) => `- ${t.title} (${t.priority}${t.due_date ? ", due: " + t.due_date : ""})`)
+    .map((t) => `- ${sanitizePromptInput(t.title)} (${sanitizePromptInput(t.priority)}${t.due_date ? ", due: " + t.due_date : ""})`)
     .join("\n");
 
   return `أنشئ تقرير إنجاز يومي بناءً على البيانات التالية:
@@ -215,7 +216,7 @@ ${completed || "لا توجد مهام مكتملة"}
 المهام المتبقية:
 ${pending || "لا توجد مهام متبقية"}
 
-الرجاء إنشاء التقرير بالعربية مع تنسيق Markdown красивый ومشجع.`;
+الرجاء إنشاء التقرير بالعربية مع تنسيق Markdown جميل ومشجع.`;
 }
 
 export async function POST(request: NextRequest) {
@@ -232,8 +233,7 @@ export async function POST(request: NextRequest) {
     const digest = await generateAIDigest(body);
 
     return NextResponse.json({ digest });
-  } catch (error) {
-    console.error("Digest API error:", error);
+  } catch {
     return NextResponse.json(
       { error: "حدث خطأ أثناء إنشاء التقرير" },
       { status: 500 }

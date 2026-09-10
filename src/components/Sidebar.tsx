@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { TodoFilters } from "@/types/todo";
-import { isLocalAdmin } from "@/lib/admin";
 import {
   CheckSquare,
   Home,
@@ -18,7 +17,13 @@ import {
   Shield,
   Menu,
   X,
+  FileText,
+  Crown,
+  Lock,
 } from "lucide-react";
+import { useSubscription, openUpgrade, canUse, getSubscriptionBadge } from "@/lib/subscriptionStore";
+import { TIER_LABELS } from "@/lib/premium";
+import { useSystemConfig } from "@/lib/systemConfigStore";
 
 export type ActiveView =
   | "home"
@@ -30,7 +35,8 @@ export type ActiveView =
   | "settings"
   | "matrix"
   | "analytics"
-  | "admin_panel";
+  | "admin_panel"
+  | "invoices";
 
 interface SidebarProps {
   filters: TodoFilters;
@@ -54,6 +60,8 @@ export const Sidebar = ({
   username,
 }: SidebarProps) => {
   const [isMounted, setIsMounted] = useState(false);
+  const { tier } = useSubscription();
+  useSystemConfig();
 
   useEffect(() => {
     setIsMounted(true);
@@ -102,6 +110,13 @@ export const Sidebar = ({
       icon: <PieChart className="w-5 h-5" />,
       label: "تحليل الإنتاجية 📊",
       view: "analytics" as ActiveView,
+      requiresEnterprise: true,
+    },
+    {
+      icon: <FileText className="w-5 h-5" />,
+      label: "الفواتير 💼",
+      view: "invoices" as ActiveView,
+      requiresPro: true,
     },
     {
       icon: <Settings className="w-5 h-5" />,
@@ -118,7 +133,7 @@ export const Sidebar = ({
     },
   ];
 
-  const isAdmin = isMounted && isLocalAdmin(username);
+  const isAdmin = isMounted && typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
   return (
     <aside className="hidden md:flex fixed right-0 top-0 h-screen w-72 bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-700/50 flex-col z-40 transition-colors duration-300">
@@ -134,15 +149,43 @@ export const Sidebar = ({
 
       {/* Navigation */}
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
-        {navItems.map((item) => (
+        {navItems.map((item) => {
+          const isInvoiceLocked =
+            isMounted &&
+            (item as { requiresPro?: boolean }).requiresPro &&
+            !canUse("invoice");
+          const isAnalyticsLocked =
+            isMounted &&
+            (item as { requiresEnterprise?: boolean }).requiresEnterprise &&
+            !canUse("productivity_reports");
+          const isLocked = Boolean(isInvoiceLocked || isAnalyticsLocked);
+
+          return (
           <button
             key={item.view}
-            onClick={() => onViewChange(item.view)}
+            onClick={() => {
+              if (isInvoiceLocked) {
+                openUpgrade("invoice");
+                return;
+              }
+              if (isAnalyticsLocked) {
+                openUpgrade("productivity_reports");
+                return;
+              }
+              onViewChange(item.view);
+            }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
               activeView === item.view
                 ? "bg-gradient-to-l from-teal-600/20 to-emerald-600/10 text-teal-600 dark:text-teal-400 border border-teal-500/20"
                 : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
+            } ${isLocked ? "opacity-90" : ""}`}
+            title={
+              isLocked
+                ? (item as { requiresPro?: boolean }).requiresPro
+                  ? "متاح في Pro — اضغط للترقية"
+                  : "متاح في Enterprise — اضغط للترقية"
+                : item.label
+            }
           >
             <span
               className={
@@ -154,6 +197,12 @@ export const Sidebar = ({
               {item.icon}
             </span>
             <span className="flex-1 text-right">{item.label}</span>
+            {isLocked && (
+              <span className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <Lock className="w-2.5 h-2.5" />
+                {(item as { requiresPro?: boolean }).requiresPro ? "Pro" : "Ent"}
+              </span>
+            )}
             {item.badge !== undefined && item.badge > 0 && (
               <span
                 className={`text-xs px-2 py-0.5 rounded-full ${
@@ -166,7 +215,8 @@ export const Sidebar = ({
               </span>
             )}
           </button>
-        ))}
+          );
+        })}
 
         {isAdmin && (
           <>
@@ -197,21 +247,57 @@ export const Sidebar = ({
         )}
       </nav>
 
-      {/* Rocket Promo Card */}
+      {/* Subscription Promo Card */}
       <div className="mx-3 mb-3 p-4 bg-gradient-to-br from-teal-600/10 dark:from-teal-600/20 to-emerald-600/5 dark:to-emerald-600/10 border border-teal-500/15 dark:border-teal-500/20 rounded-2xl transition-colors">
-        <div className="flex items-start gap-3">
-          <div className="p-2 bg-teal-500/15 dark:bg-teal-500/20 rounded-lg">
-            <Rocket className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+        <button
+          onClick={() => openUpgrade(null)}
+          className="w-full text-right group"
+        >
+          <div className="flex items-start gap-3">
+            <div className="p-2 bg-teal-500/15 dark:bg-teal-500/20 rounded-lg group-hover:scale-110 transition-transform">
+              <Rocket className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-teal-700 dark:text-teal-300" suppressHydrationWarning>
+                {isMounted && tier !== "free"
+                  ? `خطة ${TIER_LABELS[tier]} مفعّلة`
+                  : "ارتقِ إلى Pro"}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5" suppressHydrationWarning>
+                {isMounted && tier !== "free"
+                  ? "استمر بالتميّز ⚡"
+                  : "فواتير PDF، Voice & AI غير محدود"}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-teal-700 dark:text-teal-300">
-              ارتق بإصدارك
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              ابدأ الآن وحسّن إنتاجيتك
-            </p>
-          </div>
+        </button>
+        <div className="mt-3 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-full bg-amber-400/15 text-amber-600 dark:text-amber-400">
+            <Crown className="w-3 h-3" />
+            {isMounted && tier !== "free" ? TIER_LABELS[tier] : "غير مفعّل"}
+          </span>
+          {(!isMounted || tier === "free") && (
+            <button
+              onClick={() => openUpgrade(null)}
+              className="text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline"
+            >
+              $9.99/شهر
+            </button>
+          )}
         </div>
+        {isMounted && tier !== "free" && (
+          <div className="mt-2.5 pt-2.5 border-t border-teal-500/10 flex flex-col gap-1">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              الحالة: {getSubscriptionBadge().status}
+            </span>
+            {getSubscriptionBadge().expiresDisplay && (
+              <span className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
+                {getSubscriptionBadge().expiresDisplay}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* User Profile */}
@@ -234,6 +320,14 @@ export const Sidebar = ({
             </p>
           </div>
         </div>
+        {isMounted && tier !== "free" && (
+          <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+            <Crown className="w-3 h-3 text-emerald-500" />
+            <span className="text-[10px] font-bold">{getSubscriptionBadge().label}</span>
+            <span className="w-1 h-1 rounded-full bg-emerald-500" />
+            <span className="text-[10px] font-medium">{getSubscriptionBadge().status}</span>
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -258,6 +352,8 @@ export const MobileNavbar = ({
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const { tier } = useSubscription();
+  useSystemConfig();
 
   useEffect(() => {
     setIsMounted(true);
@@ -271,7 +367,8 @@ export const MobileNavbar = ({
     { icon: <Grid3X3 className="w-5 h-5" />, label: "مصفوفة الأولويات", view: "matrix" as ActiveView },
     { icon: <Calendar className="w-5 h-5" />, label: "التقويم", view: "calendar" as ActiveView },
     { icon: <BarChart3 className="w-5 h-5" />, label: "الإحصائيات", view: "stats" as ActiveView },
-    { icon: <PieChart className="w-5 h-5" />, label: "تحليل الإنتاجية", view: "analytics" as ActiveView },
+    { icon: <FileText className="w-5 h-5" />, label: "الفواتير 💼", view: "invoices" as ActiveView, requiresPro: true },
+    { icon: <PieChart className="w-5 h-5" />, label: "تحليل الإنتاجية", view: "analytics" as ActiveView, requiresEnterprise: true },
     { icon: <Settings className="w-5 h-5" />, label: "الإعدادات", view: "settings" as ActiveView },
   ];
 
@@ -279,7 +376,7 @@ export const MobileNavbar = ({
     { icon: <Shield className="w-5 h-5" />, label: "لوحة التحكم", view: "admin_panel" as ActiveView },
   ];
 
-  const isAdmin = isMounted && isLocalAdmin(username);
+  const isAdmin = isMounted && typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
   const handleNav = (view: ActiveView) => {
     onViewChange(view);
@@ -336,20 +433,49 @@ export const MobileNavbar = ({
 
         {/* Drawer Nav */}
         <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
-          {navItems.map((item) => (
+          {navItems.map((item) => {
+            const isInvoiceLocked =
+              isMounted &&
+              (item as { requiresPro?: boolean }).requiresPro &&
+              !canUse("invoice");
+            const isAnalyticsLocked =
+              isMounted &&
+              (item as { requiresEnterprise?: boolean }).requiresEnterprise &&
+              !canUse("productivity_reports");
+            const isLocked = Boolean(isInvoiceLocked || isAnalyticsLocked);
+
+            return (
             <button
               key={item.view}
-              onClick={() => handleNav(item.view)}
+              onClick={() => {
+                if (isInvoiceLocked) {
+                  openUpgrade("invoice");
+                  setDrawerOpen(false);
+                  return;
+                }
+                if (isAnalyticsLocked) {
+                  openUpgrade("productivity_reports");
+                  setDrawerOpen(false);
+                  return;
+                }
+                handleNav(item.view);
+              }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
                 activeView === item.view
                   ? "bg-gradient-to-l from-teal-600/20 to-emerald-600/10 text-teal-600 dark:text-teal-400 border border-teal-500/20"
                   : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-800 dark:hover:text-gray-200"
-              }`}
+              } ${isLocked ? "opacity-90" : ""}`}
             >
               <span className={activeView === item.view ? "text-teal-500 dark:text-teal-400" : "text-gray-400 dark:text-gray-500"}>
                 {item.icon}
               </span>
               <span className="flex-1 text-right">{item.label}</span>
+              {isLocked && (
+                <span className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <Lock className="w-2.5 h-2.5" />
+                  {(item as { requiresPro?: boolean }).requiresPro ? "Pro" : "Ent"}
+                </span>
+              )}
               {item.badge !== undefined && item.badge > 0 && (
                 <span className={`text-xs px-2 py-0.5 rounded-full ${
                   activeView === item.view
@@ -360,7 +486,8 @@ export const MobileNavbar = ({
                 </span>
               )}
             </button>
-          ))}
+            );
+          })}
 
           {isAdmin && (
             <>
@@ -405,6 +532,14 @@ export const MobileNavbar = ({
               </p>
             </div>
           </div>
+          {isMounted && tier !== "free" && (
+            <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+              <Crown className="w-3 h-3 text-emerald-500" />
+              <span className="text-[10px] font-bold">{getSubscriptionBadge().label}</span>
+              <span className="w-1 h-1 rounded-full bg-emerald-500" />
+              <span className="text-[10px] font-medium">{getSubscriptionBadge().status}</span>
+            </div>
+          )}
         </div>
       </div>
     </>

@@ -3,8 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { Priority, TodoInput } from "@/types/todo";
 import { parseSmartInput } from "@/lib/smartParse";
-import { Plus, Calendar, Flag, Loader2, Sparkles, X, Type, AlignLeft, CheckCircle2 } from "lucide-react";
+import { Plus, Calendar, Flag, Loader2, Sparkles, X, Type, AlignLeft, CheckCircle2, Mic, Crown } from "lucide-react";
 import { VoiceToTask } from "./VoiceToTask";
+import { useSubscription, openUpgrade, canUse } from "@/lib/subscriptionStore";
+import { useSystemConfig } from "@/lib/systemConfigStore";
 
 interface TodoFormProps {
   onAdd: (todo: TodoInput) => Promise<void>;
@@ -20,6 +22,11 @@ export const TodoForm = ({ onAdd }: TodoFormProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useSubscription();
+  useSystemConfig();
+  const canUseVoice = canUse("voice_to_task");
 
   const [detectedPriority, setDetectedPriority] = useState(false);
   const [detectedDate, setDetectedDate] = useState(false);
@@ -32,6 +39,10 @@ export const TodoForm = ({ onAdd }: TodoFormProps) => {
   const [cleanTitle, setCleanTitle] = useState("");
 
   const titleRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleVoiceDetected = (data: {
     title: string;
@@ -241,7 +252,21 @@ export const TodoForm = ({ onAdd }: TodoFormProps) => {
               {title.trim() && (
                 <Sparkles className="w-4 h-4 text-teal-400 animate-pulse" />
               )}
-              <VoiceToTask onDetected={handleVoiceDetected} />
+              {isMounted && canUseVoice ? (
+                <VoiceToTask onDetected={handleVoiceDetected} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openUpgrade("voice_to_task")}
+                  className="relative flex-shrink-0 p-2.5 rounded-xl bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400 hover:bg-gradient-to-br hover:from-teal-500 hover:to-emerald-600 hover:text-white transition-all duration-300 group"
+                  title="الإدخال الصوتي متاح في Pro"
+                >
+                  <span className="absolute -top-1.5 -left-1.5 p-0.5 bg-gradient-to-br from-amber-400 to-orange-500 rounded-full shadow">
+                    <Crown className="w-2.5 h-2.5 text-white" />
+                  </span>
+                  <Mic className="w-5 h-5" />
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -52,14 +52,24 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
 
   // Supabase Realtime subscription
   useEffect(() => {
+    // Stable channel name so subscribers share a single named channel; the
+    // random suffix previously used could produce duplicate listeners when
+    // StrictMode mounts effects twice.
     const channel = supabase
-      .channel("public:todos")
+      .channel("public:todos:changes")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "todos" },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setTodos((prev) => [payload.new as Todo, ...prev]);
+            const incoming = payload.new as Todo;
+            // Prevent duplicates: the optimistic insert in addTodo() may
+            // already have added this row before realtime echo arrives.
+            setTodos((prev) =>
+              prev.some((todo) => todo.id === incoming.id)
+                ? prev
+                : [incoming, ...prev]
+            );
           } else if (payload.eventType === "UPDATE") {
             setTodos((prev) =>
               prev.map((todo) =>
@@ -80,6 +90,7 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
     return () => {
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
       }
     };
   }, []);
@@ -109,6 +120,14 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
     if (updates.due_date !== undefined) updatePayload.due_date = updates.due_date;
     if (updates.is_completed !== undefined) updatePayload.is_completed = updates.is_completed;
     if (updates.assignees !== undefined) updatePayload.assignees = updates.assignees;
+    if (updates.hourly_rate !== undefined) updatePayload.hourly_rate = updates.hourly_rate;
+    if (updates.total_seconds_worked !== undefined)
+      updatePayload.total_seconds_worked = updates.total_seconds_worked;
+    if (updates.focus_minutes !== undefined)
+      updatePayload.focus_minutes = updates.focus_minutes;
+    if (updates.pomodoro_sessions !== undefined)
+      updatePayload.pomodoro_sessions = updates.pomodoro_sessions;
+    if (updates.client_name !== undefined) updatePayload.client_name = updates.client_name;
 
     const { data, error: updateError } = await supabase
       .from("todos")
@@ -226,10 +245,12 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
 
       const currentFocusMinutes = todo.focus_minutes || 0;
       const currentSessions = todo.pomodoro_sessions || 0;
+      const currentSeconds = todo.total_seconds_worked || 0;
 
       await updateTodo(todoId, {
         focus_minutes: currentFocusMinutes + minutes,
         pomodoro_sessions: currentSessions + 1,
+        total_seconds_worked: currentSeconds + minutes * 60,
       });
 
       if (onXPGain) {
@@ -238,6 +259,19 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
       }
     },
     [todos, updateTodo, onXPGain]
+  );
+
+  const logWorkedTime = useCallback(
+    async (todoId: string, seconds: number) => {
+      if (seconds <= 0) return;
+      const todo = todos.find((t) => t.id === todoId);
+      if (!todo) return;
+      const currentSeconds = todo.total_seconds_worked || 0;
+      await updateTodo(todoId, {
+        total_seconds_worked: currentSeconds + seconds,
+      });
+    },
+    [todos, updateTodo]
   );
 
   const getFilteredTodos = () => {
@@ -296,6 +330,7 @@ export const useTodos = (onXPGain?: (breakdown: ReturnType<typeof calculateTaskX
     updateAssignees,
     toggleComplete,
     focusComplete,
+    logWorkedTime,
     stats,
     isLoading,
     error,

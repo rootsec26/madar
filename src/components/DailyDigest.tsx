@@ -14,6 +14,8 @@ import {
   Check,
   Share2,
 } from "lucide-react";
+import { consumeAiCall, openUpgrade } from "@/lib/subscriptionStore";
+import { getFreeAiLimit } from "@/lib/systemConfigStore";
 
 interface DailyDigestProps {
   todos: Todo[];
@@ -60,6 +62,13 @@ export const DailyDigest = ({
   const generateDigest = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+
+    if (consumeAiCall() === "limited") {
+      setError(`وصلت إلى الحد الأقصى للمكالمات المجانية — ${getFreeAiLimit()} مكالمة.`);
+      setIsLoading(false);
+      openUpgrade("unlimited_ai");
+      return;
+    }
 
     try {
       const response = await fetch("/api/digest", {

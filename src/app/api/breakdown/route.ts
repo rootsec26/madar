@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizePromptInput, safeParseLLMJson } from "@/lib/promptSanitize";
 
 interface SubTask {
   id: string;
@@ -17,7 +18,7 @@ function generateMockSubTasks(title: string): SubTask[] {
     تعلم: ["تحديد الموارد والمراجع المتاحة", "وضع جدول زمني للتعلم", "الممارسة العملية والتطبيق", "مراجعة وتقييم التقدم"],
     مشروع: ["تحليل المتطلبات والاحتياجات", "وضع خطة العمل والجدول الزمني", "تصميم الهيكل الأساسي", "التنفيذ والتطوير", "المراجعة والاختبار النهائية"],
     تقرير: ["جمع البيانات والمعلومات المطلوبة", "تحليل البيانات واستخلاص النتائج", "كتابة المسودة الأولى", "المراجعة والتنقيح", "التنسيق النهائي والتقديم"],
-    اجتماع: ["تحضير جدول الأعمال", "إرسال الدعوات للمشاركين", "تجهيز العروض وال_materials", "توثيق المحضر والملاحظات", "متابعة القرارات والمهام"],
+    اجتماع: ["تحضير جدول الأعمال", "إرسال الدعوات للمشاركين", "تجهيز العروض والمواد المطلوبة", "توثيق المحضر والملاحظات", "متابعة القرارات والمهام"],
     سفر: ["حجز التذاكر والإقامة", "تجهيز المستندات والأوراق", "وضع قائمة الأمتعة", "التخطيط للبرنامج اليومي", "التأكد من الإجراءات اللازمة"],
     بحث: ["تحديد موضوع البحث والأهداف", "جمع المصادر والمراجع", "تحليل المعلومات والأدلة", "كتابة مسودة البحث", "المراجعة النهائية والتنقيح"],
     طبخ: ["تحضير المكونات والأدوات", "قياس الكميات المطلوبة", "اتباع خطوات التحضير", "التقديم والتنسيق"],
@@ -64,6 +65,8 @@ async function generateAISubTasks(title: string): Promise<SubTask[]> {
   }
 
   try {
+    const sanitized = sanitizePromptInput(title);
+
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -80,7 +83,7 @@ async function generateAISubTasks(title: string): Promise<SubTask[]> {
           },
           {
             role: "user",
-            content: `قم بتفكيك هذه المهمة إلى خطوات فرعية: "${title}"`,
+            content: `قم بتفكيك هذه المهمة إلى خطوات فرعية: "${sanitized}"`,
           },
         ],
         temperature: 0.7,
@@ -104,12 +107,19 @@ async function generateAISubTasks(title: string): Promise<SubTask[]> {
       return generateMockSubTasks(title);
     }
 
-    const parsed = JSON.parse(jsonMatch[0]) as Array<{ id?: string; title: string; is_completed?: boolean }>;
+    const parsed = safeParseLLMJson<Array<{ id?: string; title: string; is_completed?: boolean }>>(
+      jsonMatch[0],
+      []
+    );
+
+    if (!Array.isArray(parsed)) {
+      return generateMockSubTasks(title);
+    }
 
     return parsed.map((item) => ({
-      id: item.id || generateId(),
-      title: item.title,
-      is_completed: item.is_completed ?? false,
+      id: typeof item.id === "string" && item.id.trim() ? item.id : generateId(),
+      title: typeof item.title === "string" ? item.title : "خطوة غير محددة",
+      is_completed: Boolean(item.is_completed),
     }));
   } catch {
     return generateMockSubTasks(title);
@@ -118,17 +128,17 @@ async function generateAISubTasks(title: string): Promise<SubTask[]> {
 
 export async function POST(request: NextRequest) {
   try {
-    const { title } = await request.json();
+    const body = await request.json();
+    const title = typeof body?.title === "string" ? body.title : "";
 
-    if (!title || typeof title !== "string") {
+    if (!title.trim()) {
       return NextResponse.json({ error: "عنوان المهمة مطلوب" }, { status: 400 });
     }
 
     const subTasks = await generateAISubTasks(title);
 
     return NextResponse.json({ sub_tasks: subTasks });
-  } catch (error) {
-    console.error("Breakdown API error:", error);
+  } catch {
     return NextResponse.json({ error: "حدث خطأ أثناء تفكيك المهمة" }, { status: 500 });
   }
 }

@@ -6,6 +6,10 @@ export interface TeamMember {
   color: string;
   role: "admin" | "member" | "viewer";
   created_at: string;
+  subscription_tier?: "free" | "pro" | "enterprise";
+  lifetime_access?: boolean;
+  subscription_expires_at?: string | null;
+  ai_calls_used?: number;
 }
 
 export interface TaskComment {

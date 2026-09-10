@@ -24,10 +24,30 @@ import { UsernameBanner } from "@/components/UsernameBanner";
 import { AnalyticsDashboard } from "@/components/AnalyticsDashboard";
 import { AdminPanel } from "@/components/AdminPanel";
 import { BroadcastBanner } from "@/components/BroadcastBanner";
+import { InvoiceGenerator } from "@/components/InvoiceGenerator";
+import { RequireUpgradeCard } from "@/components/RequireUpgradeCard";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { ActivateSubscriptionModal } from "@/components/ActivateSubscriptionModal";
+import { useSubscription, setUserSubscription } from "@/lib/subscriptionStore";
+import {
+  canUseDynamic,
+  loadSystemConfig,
+  useSystemConfig,
+} from "@/lib/systemConfigStore";
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ActiveView>("home");
   const [currentMember, setCurrentMember] = useState<TeamMember | null>(null);
+
+  const { tier } = useSubscription();
+  useSystemConfig();
+
+  useEffect(() => {
+    loadSystemConfig();
+  }, []);
+
+  const canUseAnalytics = canUseDynamic(tier, "productivity_reports");
+  const canUseInvoices = canUseDynamic(tier, "invoice");
 
   const {
     totalXP,
@@ -81,6 +101,21 @@ export default function Home() {
     }
   }, [settings.username, currentMember, findMemberByUsername]);
 
+  // Sync the subscription store with the server-validated team_members record.
+  // The DB row is the SOURCE OF TRUTH: this overwrites any localStorage-cached
+  // tier/lifetime flag so hand-editing `todo_subscription_tier` /
+  // `todo_lifetime_access` can never grant Pro/Enterprise without a matching
+  // record in the database.
+  useEffect(() => {
+    if (!currentMember) return;
+    const tier = currentMember.subscription_tier;
+    setUserSubscription(
+      tier === "pro" || tier === "enterprise" ? tier : "free",
+      Boolean(currentMember.lifetime_access),
+      currentMember.subscription_expires_at ?? null
+    );
+  }, [currentMember]);
+
   const highPriorityCount = allTodos.filter(
     (t) => t.priority === "high" && !t.is_completed
   ).length;
@@ -110,6 +145,7 @@ export default function Home() {
     matrix: "مصفوفة الأولويات",
     analytics: "تحليل الإنتاجية",
     admin_panel: "لوحة تحكم الأدمن",
+    invoices: "الفواتير",
   };
 
   return (
@@ -325,13 +361,27 @@ export default function Home() {
           )}
 
           {/* Analytics Dashboard View */}
-          {activeView === "analytics" && (
-            <AnalyticsDashboard
-              stats={stats}
-              todos={allTodos}
-              members={members}
-            />
-          )}
+          {activeView === "analytics" &&
+            (canUseAnalytics ? (
+              <AnalyticsDashboard
+                stats={stats}
+                todos={allTodos}
+                members={members}
+              />
+            ) : (
+              <RequireUpgradeCard
+                feature="productivity_reports"
+                requiredTier="enterprise"
+              />
+            ))}
+
+          {/* Invoices View */}
+          {activeView === "invoices" &&
+            (canUseInvoices ? (
+              <InvoiceGenerator todos={allTodos} settings={settings} />
+            ) : (
+              <RequireUpgradeCard feature="invoice" requiredTier="pro" />
+            ))}
 
           {/* Settings View */}
           {activeView === "settings" && (
@@ -362,6 +412,12 @@ export default function Home() {
 
       {/* XP Notification */}
       <XPNotification breakdown={pendingXP} onDismiss={clearPendingXP} />
+
+      {/* Subscription (Upgrade) Modal */}
+      <SubscriptionModal />
+
+      {/* WhatsApp Payment / Activation Modal */}
+      <ActivateSubscriptionModal />
     </div>
   );
 }

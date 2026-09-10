@@ -24,6 +24,8 @@ import {
   LayoutList,
   MessageCircle,
   Users,
+  DollarSign,
+  User,
 } from "lucide-react";
 import { format, isPast, isToday, parseISO } from "date-fns";
 import { ar } from "date-fns/locale";
@@ -31,6 +33,7 @@ import { useTaskBreakdown } from "@/hooks/useTaskBreakdown";
 import { FocusModal } from "./FocusModal";
 import { DocumentAnalyzer } from "./DocumentAnalyzer";
 import { TaskDetailModal } from "./TaskDetailModal";
+import { consumeAiCall, openUpgrade } from "@/lib/subscriptionStore";
 
 const FILE_ICONS: Record<string, typeof File> = {
   pdf: File,
@@ -64,7 +67,7 @@ interface TodoItemProps {
   todo: Todo;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
-  onUpdate: (id: string, updates: Partial<Todo>) => void;
+  onUpdate: (id: string, updates: Partial<Todo>) => Promise<void> | void;
   onUpdateSubTasks: (id: string, subTasks: SubTask[]) => Promise<void>;
   onUpdateAttachments: (id: string, attachments: Attachment[]) => Promise<void>;
   onUpdateAssignees: (id: string, assignees: string[]) => Promise<void>;
@@ -97,6 +100,10 @@ export const TodoItem = ({
   );
   const [editPriority, setEditPriority] = useState(todo.priority);
   const [editDueDate, setEditDueDate] = useState(todo.due_date || "");
+  const [editClientName, setEditClientName] = useState(todo.client_name || "");
+  const [editHourlyRate, setEditHourlyRate] = useState(
+    String(todo.hourly_rate ?? "")
+  );
 
   const [showSubTasks, setShowSubTasks] = useState(false);
   const [newSubTaskTitle, setNewSubTaskTitle] = useState("");
@@ -131,6 +138,9 @@ export const TodoItem = ({
         description: editDescription.trim() || null,
         priority: editPriority,
         due_date: editDueDate || null,
+        client_name: editClientName.trim() || null,
+        hourly_rate:
+          editHourlyRate.trim() === "" ? 0 : Number(editHourlyRate) || 0,
       });
       setIsEditing(false);
     } catch (error) {
@@ -145,6 +155,8 @@ export const TodoItem = ({
     setEditDescription(todo.description || "");
     setEditPriority(todo.priority);
     setEditDueDate(todo.due_date || "");
+    setEditClientName(todo.client_name || "");
+    setEditHourlyRate(String(todo.hourly_rate ?? ""));
     setIsEditing(false);
   };
 
@@ -160,6 +172,10 @@ export const TodoItem = ({
   };
 
   const handleBreakdown = async () => {
+    if (consumeAiCall() === "limited") {
+      openUpgrade("unlimited_ai");
+      return;
+    }
     await breakdownTask(todo.id, todo.title, async (newSubTasks) => {
       await onUpdateSubTasks(todo.id, newSubTasks);
       setShowSubTasks(true);
@@ -275,6 +291,31 @@ export const TodoItem = ({
                 className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-slate-700/50 text-xs text-gray-700 dark:text-gray-300 transition-colors"
               />
             </div>
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gray-100 dark:bg-slate-700/50">
+                <User className="w-3.5 h-3.5 text-gray-400" />
+                <input
+                  type="text"
+                  value={editClientName}
+                  onChange={(e) => setEditClientName(e.target.value)}
+                  placeholder="اسم العميل"
+                  className="bg-transparent text-xs text-gray-700 dark:text-gray-300 focus:outline-none w-28"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gray-100 dark:bg-slate-700/50">
+                <DollarSign className="w-3.5 h-3.5 text-gray-400" />
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={editHourlyRate}
+                  onChange={(e) => setEditHourlyRate(e.target.value)}
+                  placeholder="0.00"
+                  className="bg-transparent text-xs text-gray-700 dark:text-gray-300 focus:outline-none w-16"
+                />
+                <span className="text-[10px] text-gray-400">$/س</span>
+              </div>
+            </div>
             <div className="flex gap-2">
               <button
                 onClick={handleSave}
@@ -371,6 +412,29 @@ export const TodoItem = ({
                       {todo.pomodoro_sessions} جلسة
                     </span>
                   )}
+                  {todo.client_name && (
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 transition-colors">
+                      <User className="w-3 h-3" />
+                      {todo.client_name}
+                    </span>
+                  )}
+                  {(todo.hourly_rate || 0) > 0 && (
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 transition-colors">
+                      <DollarSign className="w-3 h-3" />
+                      ${todo.hourly_rate}/س
+                    </span>
+                  )}
+                  {(todo.hourly_rate || 0) > 0 &&
+                    (todo.total_seconds_worked || 0) > 0 && (
+                      <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 transition-colors">
+                        <DollarSign className="w-3 h-3" />
+                        $
+                        {(
+                          ((todo.total_seconds_worked || 0) / 3600) *
+                          (todo.hourly_rate || 0)
+                        ).toFixed(2)}
+                      </span>
+                    )}
                 </div>
 
                 {/* Assignee Avatars on Card */}
@@ -623,6 +687,7 @@ export const TodoItem = ({
           onClose={() => setShowFocusModal(false)}
           onUpdateSubTasks={onUpdateSubTasks}
           onFocusComplete={onFocusComplete}
+          onUpdate={onUpdate}
         />
       </div>
 

@@ -92,13 +92,15 @@ export const TaskComments = ({ taskId, currentMember }: TaskCommentsProps) => {
                   {comment.content}
                 </p>
               </div>
-              <button
-                onClick={() => handleDelete(comment.id)}
-                className="p-1 text-red-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5"
-                title="حذف التعليق"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
+              {currentMember && comment.author_id === currentMember.id && (
+                <button
+                  onClick={() => handleDelete(comment.id)}
+                  className="p-1 text-red-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5"
+                  title="حذف التعليق"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
           ))
         )}

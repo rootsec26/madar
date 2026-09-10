@@ -15,6 +15,9 @@ import {
   Coffee,
   Plus,
   Minus,
+  DollarSign,
+  User,
+  Timer,
 } from "lucide-react";
 import { usePomodoro } from "@/hooks/usePomodoro";
 
@@ -24,6 +27,7 @@ interface FocusModalProps {
   onClose: () => void;
   onUpdateSubTasks: (id: string, subTasks: SubTask[]) => Promise<void>;
   onFocusComplete: (todoId: string, minutes: number) => Promise<void>;
+  onUpdate: (id: string, updates: Partial<Todo>) => Promise<void> | void;
 }
 
 const QUICK_DURATIONS = [15, 25, 45, 60];
@@ -34,10 +38,19 @@ export const FocusModal = ({
   onClose,
   onUpdateSubTasks,
   onFocusComplete,
+  onUpdate,
 }: FocusModalProps) => {
   const [subTasks, setSubTasks] = useState<SubTask[]>(todo.sub_tasks || []);
   const [newSubTaskTitle, setNewSubTaskTitle] = useState("");
   const [isCustomMode, setIsCustomMode] = useState(false);
+  const [billingClient, setBillingClient] = useState(todo.client_name || "");
+  const [billingRate, setBillingRate] = useState(
+    String(todo.hourly_rate ?? "")
+  );
+  const [manualMinutes, setManualMinutes] = useState("");
+  const [isSavingBilling, setIsSavingBilling] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const [billingSaved, setBillingSaved] = useState(false);
 
   const handlePomodoroComplete = async (durationMinutes: number) => {
     await onFocusComplete(todo.id, durationMinutes);
@@ -115,6 +128,52 @@ export const FocusModal = ({
     pomodoro.stopAlert();
     onClose();
   };
+
+  const handleSaveBilling = async () => {
+    setIsSavingBilling(true);
+    setBillingError(null);
+    setBillingSaved(false);
+    try {
+      const rate = billingRate.trim() === "" ? 0 : Number(billingRate);
+      if (Number.isNaN(rate) || rate < 0) {
+        setBillingError("أدخل سعراً صحيحاً بالساعة ($)");
+        return;
+      }
+      await onUpdate(todo.id, {
+        client_name: billingClient.trim() || null,
+        hourly_rate: rate,
+      });
+      setBillingSaved(true);
+      setTimeout(() => setBillingSaved(false), 2000);
+    } catch (err) {
+      console.error("Failed to save billing info:", err);
+      setBillingError("حدث خطأ أثناء حفظ بيانات الفوترة");
+    } finally {
+      setIsSavingBilling(false);
+    }
+  };
+
+  const handleLogManualTime = async () => {
+    const minutes = parseInt(manualMinutes, 10);
+    if (Number.isNaN(minutes) || minutes <= 0) return;
+    setBillingError(null);
+    try {
+      const currentSeconds = todo.total_seconds_worked || 0;
+      await onUpdate(todo.id, {
+        total_seconds_worked: currentSeconds + minutes * 60,
+      });
+      setManualMinutes("");
+    } catch (err) {
+      console.error("Failed to log worked time:", err);
+      setBillingError("حدث خطأ أثناء تسجيل الوقت");
+    }
+  };
+
+  const totalSeconds = todo.total_seconds_worked || 0;
+  const totalHours =
+    Math.floor(totalSeconds / 3600) + (totalSeconds % 3600) / 3600;
+  const hourlyRate = todo.hourly_rate || 0;
+  const earnedAmount = hourlyRate > 0 ? totalHours * hourlyRate : 0;
 
   if (!isOpen) return null;
 
@@ -392,18 +451,135 @@ export const FocusModal = ({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-6 text-white/60 text-sm">
+        {/* Freelance Billing Panel */}
+        <div className="mt-4 bg-white/10 backdrop-blur-lg rounded-2xl p-6">
+          <h3 className="text-white font-medium mb-4 flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-teal-400" />
+            الفوترة ($/ساعة)
+          </h3>
+
+          <div className="space-y-3">
+            <div>
+              <label className="flex items-center gap-1.5 text-xs text-white/60 mb-1.5">
+                <User className="w-3.5 h-3.5" />
+                اسم العميل (اختياري)
+              </label>
+              <input
+                type="text"
+                value={billingClient}
+                onChange={(e) => setBillingClient(e.target.value)}
+                placeholder="مثال: Acme Corp"
+                className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-teal-400/60"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="flex items-center gap-1.5 text-xs text-white/60 mb-1.5">
+                  <DollarSign className="w-3.5 h-3.5" />
+                  السعر بالساعة ($/س)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={billingRate}
+                  onChange={(e) => setBillingRate(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-teal-400/60"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs text-white/60 mb-1.5">
+                  <Timer className="w-3.5 h-3.5" />
+                  تسجيل وقت يدوي (د)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    value={manualMinutes}
+                    onChange={(e) => setManualMinutes(e.target.value)}
+                    onKeyDown={(e) =>
+                      e.key === "Enter" && handleLogManualTime()
+                    }
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:border-teal-400/60"
+                  />
+                  <button
+                    onClick={handleLogManualTime}
+                    disabled={!manualMinutes || Number(manualMinutes) <= 0}
+                    className="px-3 py-2 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 text-xs font-medium transition-colors disabled:opacity-50"
+                  >
+                    إضافة
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Live totals */}
+            <div className="grid grid-cols-3 gap-3 pt-2">
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-[10px] text-white/50">الوقت المُسجَّل</p>
+                <p className="text-sm font-bold text-white mt-0.5">
+                  {totalHours.toFixed(2)} ساعة
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-[10px] text-white/50">السعر</p>
+                <p className="text-sm font-bold text-teal-300 mt-0.5">
+                  ${hourlyRate} / س
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-400/20">
+                <p className="text-[10px] text-teal-200/60">الإجمالي</p>
+                <p className="text-sm font-bold text-teal-300 mt-0.5">
+                  ${earnedAmount.toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            {billingError && (
+              <p className="text-xs text-red-400">{billingError}</p>
+            )}
+
+            <button
+              onClick={handleSaveBilling}
+              disabled={isSavingBilling}
+              className={`w-full py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-60 ${
+                billingSaved
+                  ? "bg-emerald-500 text-white"
+                  : "bg-white/10 hover:bg-white/20 text-white"
+              }`}
+            >
+              {isSavingBilling
+                ? "جارٍ الحفظ..."
+                : billingSaved
+                ? "تم الحفظ ✓"
+                : "حفظ بيانات الفوترة"}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-white/60 text-sm">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4" />
             <span>
-              {Math.floor((todo.focus_minutes || 0) / 60)} ساعة{" "}
-              {(todo.focus_minutes || 0) % 60} دقيقة
+              {Math.floor(totalSeconds / 3600)} ساعة{" "}
+              {Math.floor((totalSeconds % 3600) / 60)} دقيقة
             </span>
           </div>
           <div className="flex items-center gap-2">
             <Target className="w-4 h-4" />
             <span>{todo.pomodoro_sessions || 0} جلسة مكتملة</span>
           </div>
+          {hourlyRate > 0 && (
+            <div className="flex items-center gap-2 text-teal-400">
+              <DollarSign className="w-4 h-4" />
+              <span>${earnedAmount.toFixed(2)}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
